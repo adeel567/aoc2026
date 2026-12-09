@@ -1,4 +1,4 @@
-import { readList } from "../shared";
+import { readList } from "../utils";
 
 function multX(display: string, x: number): string {
     return String(Number(display) * x);

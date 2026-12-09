@@ -1,5 +1,5 @@
 
-import { readList } from "../shared";
+import { readList } from "../utils";
 
 const data = readList(Number);
 

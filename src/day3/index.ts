@@ -1,4 +1,4 @@
-import { readList } from "../shared";
+import { readList } from "../utils";
 
 const input = (readList(String).map((x) => {return x.split('')}));
 
@@ -38,7 +38,6 @@ for (let i = 0; i < lookup.length; i++) {
 console.log(found);
 
 //pt2
-
 const exists = (x: number, y: number) =>
     lookup[y]?.includes(x) ?? false;
 

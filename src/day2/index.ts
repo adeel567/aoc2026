@@ -1,4 +1,4 @@
-import { readList } from "../shared";
+import { readList } from "../utils";
 
 function runAlgo(program: string[]) {
     const wp = 'roygbv'.split('');
