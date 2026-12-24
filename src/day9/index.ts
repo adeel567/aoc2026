@@ -1,6 +1,6 @@
+
 import { readList } from "../utils";
 
-const d = readList(String).map(x => x.split(''));
 
 const connectors: Record<string, string[]> = {
     '|': ['U', 'D'],
@@ -27,86 +27,88 @@ const opposite: Record<string, string> = {
     R: 'L',
 };
 
-const step: Record<string, [number, number]> = {
-    U: [-1, 0],
-    D: [1, 0],
-    L: [0, -1],
-    R: [0, 1],
-};
-
-const openCount = d.flat().filter(c => c !== '#').length;
-
-// Follow the wire leaving (i, j) until it reaches a free cell
-function otherEnd(i: number, j: number, dir: string) {
-    let from = opposite[dir];
-    let length = 0;
-    i += step[dir][0];
-    j += step[dir][1];
-
-    while (d[i][j] !== '.') {
-        const out = connectors[d[i][j]].find(x => x !== from)!;
-        i += step[out][0];
-        j += step[out][1];
-        from = opposite[out];
-        length++;
-    }
-
-    return { i, j, length };
+const neighbours: Record<string, [number,number]> = {
+    'U': [-1, 0],
+    'D': [+1, 0],
+    'L': [0, -1],
+    'R': [0, +1],
 }
 
-let madeChange = true;
+function runAlgo(d: string[][], part2: boolean = false): string[][] {
+    let madeChange = true;
 
-while (madeChange) {
-    madeChange = false;
+    while (madeChange) {
+        madeChange = false;
 
-    for (let i = 0; i < d.length; i++) {
-        for (let j = 0; j < d[i].length; j++) {
-            if (d[i][j] !== '.') continue;
+        for (let i = 0; i < d.length; i++) {
+            for (let j = 0; j < d[i].length; j++) {
 
-            const required: string[] = [];
-            const optional: string[] = [];
+                if (d[i][j] !== '.') continue;
 
-            for (const [dir, [di, dj]] of Object.entries(step)) {
-                const neighbour = d[i + di]?.[j + dj];
+                let required: string[] = [];
+                let optional: string[] = [];
 
-                if (neighbour === undefined || neighbour === '#') continue;
+                for (const [dir, [ni, nj]] of Object.entries(neighbours)) {
+                    const neighbour = d?.[i + ni]?.[j + nj];
 
-                if (neighbour === '.') {
-                    optional.push(dir);
-                } else if (connectors[neighbour].includes(opposite[dir])) {
-                    required.push(dir);
+                    if (neighbour === undefined || neighbour === '#') continue;
+
+                    if (neighbour === '.') {
+                        optional.push(dir);
+                    } else if (connectors[neighbour]?.includes(opposite[dir])) {
+                        required.push(dir);
+                    }
                 }
-            }
 
-            // Don't join a path to its own other end too early
-            if (required.length === 1) {
-                const end = otherEnd(i, j, required[0]);
+                let connections: string[] | undefined;
 
-                if (end.length + 2 < openCount) {
-                    const k = optional.findIndex(dir =>
-                        i + step[dir][0] === end.i && j + step[dir][1] === end.j);
-                    if (k !== -1) optional.splice(k, 1);
+                // I did NOT come up with the idea for this myself, FML.
+                // Had to be explained via a Reddit post, otherwisw was trying backtracking.
+                if (part2) {
+                    if (required.length == 1) {
+                        const outgoingDirection = required[0];
+                        const [di, dj] = neighbours[outgoingDirection];
+                        let ii = i + di;
+                        let jj = j + dj;
+                        let current = d[ii][jj];
+                        let inDir = opposite[outgoingDirection];
+
+                        while (current !== '.') {
+                            const remainingDir = connectors[current].find(x => x !== inDir)!;
+                            const [di, dj] = neighbours[remainingDir];
+                            ii += di;
+                            jj += dj;
+                            current = d[ii][jj];
+                            inDir = opposite[remainingDir];
+                        };
+
+
+                        optional = optional.filter(dir => {
+                            const [di, dj] = neighbours[dir];
+                            return (!(i + di === ii && j + dj === jj));
+                        });
+                    }
                 }
-            }
 
-            let connections: string[] | undefined;
+                if (required.length === 2) {
+                    connections = required;
+                } else if (required.length + optional.length === 2) {
+                    connections = [...required, ...optional];
+                }
 
-            if (required.length === 2) {
-                connections = required;
-            } else if (required.length + optional.length === 2) {
-                connections = [...required, ...optional];
-            }
+                if (connections) {
+                    const key = connections.sort().join(',');
+                    const shape = shapes[key];
 
-            if (connections) {
-                const shape = shapes[connections.sort().join(',')];
-
-                if (shape) {
-                    d[i][j] = shape;
-                    madeChange = true;
+                    if (shape) {
+                        d[i][j] = shape;
+                        madeChange = true;
+                    }
                 }
             }
         }
     }
+    return d;
 }
 
 const printTimes: Record<string, number> = {
@@ -118,19 +120,29 @@ const printTimes: Record<string, number> = {
     'J': 13,
 };
 
-let total = 0;
 
-for (let i = 0; i < d.length; i++) {
-    for (let j = 0; j < d[i].length; j++) {
-        const baseTime = printTimes[d[i][j]];
+function calcTotal(d: string[][]): number {
+    let total = 0;
 
-        if (baseTime !== undefined) {
-            total += baseTime * (1 + i + j * 1000);
+    for (let i = 0; i < d.length; i++) {
+        for (let j = 0; j < d[i].length; j++) {
+            const baseTime = printTimes[d[i][j]];
+
+            if (baseTime !== undefined) {
+                const positionFactor = 1 + i + j * 1000;
+                total += baseTime * positionFactor;
+            }
         }
     }
+    return total;
 }
 
-console.log(d.map(row => row.join('')).join('\n'));
-console.log();
-console.log('unsolved:', d.flat().filter(c => c === '.').length);
-console.log(total);
+// console.log(d.map(row => row.join('')).join('\n'));
+
+let data = readList(String).map(x => x.split(''));
+const pt1 = runAlgo(data,false);
+console.log(calcTotal(pt1));
+
+data = readList(String).map(x => x.split(''));
+const pt2 = runAlgo(data,true);
+console.log(calcTotal(pt2));
